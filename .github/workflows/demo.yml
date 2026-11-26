@@ -1,0 +1,42 @@
+name: LibreLane progress demo
+
+on:
+  workflow_dispatch:
+    inputs:
+      quick:
+        description: Compress the two-hour demo to three minutes
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  harden:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 130
+    env:
+      DEMO_TIME_SCALE: ${{ inputs.quick && '0.025' || '1' }}
+      DEMO_RUN_DIR: runs/demo-${{ github.run_id }}-${{ github.run_attempt }}
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: LibreLane live progress
+        id: progress
+        background: true
+        continue-on-error: true
+        run: python3 -u .github/scripts/watch.py
+
+      - name: Mock LibreLane hardening
+        run: python3 -u .github/scripts/mock_flow.py
+
+      - name: Stop progress watcher
+        cancel: progress
+
+      - name: Upload mock LibreLane logs
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: mock-librelane-logs-${{ github.run_attempt }}
+          path: ${{ env.DEMO_RUN_DIR }}/*.log
